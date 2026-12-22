@@ -162,9 +162,9 @@ local function getIconOpacity()
     return getConfigValue("IconOpacity")
 end
 
-local function getUpdateInterval()
+--[[local function getUpdateInterval()
     return getConfigValue("UpdateInterval")
-end
+end]]--
 
 local function getRowHeight()
     return getIconSize() + HUD_ICON_GAP
@@ -600,18 +600,20 @@ end
 
 local function updatePlayerItemList(player, itemListForPlayer, ownedCountsForPlayer,
         swallowedCountsForPlayer, pendingCountsForPlayer, temporaryCountsForPlayer, listName)
-    local collectibleCount = itemConfig:GetCollectibles().Size
-    local trinketCount = itemConfig:GetTrinkets().Size
-    local playerHasMomsBox = hasMomsBox(player)
+    local index = 0
+    if listName == "esau" then index = 1 end
 
-    for itemId = 1, collectibleCount - 1 do
-        updateItemCount(player, itemListForPlayer, ownedCountsForPlayer, listName, itemId, itemConfig:GetCollectible(itemId))
+    local collectibleCount = Game():GetHUD():GetHistoryHUD():GetCollectibles(index)
+    local trinketCount = Game():GetHUD():GetHistoryHUD():GetTrinkets(index)
+    local playerHasMomsBox = hasMomsBox(player)
+    for _, item in ipairs(collectibleCount) do
+        updateItemCount(player, itemListForPlayer, ownedCountsForPlayer, listName, item:GetItemID(), itemConfig:GetCollectible(item:GetItemID()))
     end
 
-    for trinketId = 1, trinketCount - 1 do
-        if itemConfig:GetTrinket(trinketId) then
+    for _, trinket in ipairs(trinketCount) do
+        if itemConfig:GetTrinket(trinket:GetItemID()) then
             updateSwallowedTrinketCount(player, itemListForPlayer, swallowedCountsForPlayer, pendingCountsForPlayer,
-                listName, trinketId, playerHasMomsBox)
+                listName, trinket:GetItemID(), playerHasMomsBox)
         end
     end
 
@@ -822,6 +824,10 @@ local function renderItemIcon(entry, position, hudTop)
         return
     end
 
+    if entry.id == CollectibleType.COLLECTIBLE_DOGMA then
+        iconSprite:SetRenderFlags(AnimRenderFlags.STATIC)
+    end
+
     local iconBottom = position.Y + getIconSize()
     local visibleTop = math.max(hudTop, position.Y)
     local visibleBottom = math.min(HUD_BOTTOM, iconBottom)
@@ -925,6 +931,11 @@ local function renderTwinItemColumns(hudTop, screenSize, iconSize)
 end
 
 local function renderHud()
+
+    if Options.ExtraHUDStyle ~= 2 then
+    return
+    end
+
     if not hasMinimapApi then
         updateVanillaLargeMapState()
     end
@@ -979,11 +990,9 @@ local function onPostUpdate()
     wasLoggingEnabled = loggingEnabled
 
     confirmPendingSwallowedTrinketLists()
-
-    if game:GetFrameCount() % getUpdateInterval() == 0 then
-        updateItemList()
-    end
 end
+
+MiniExtraHud:AddCallback(ModCallbacks.MC_POST_HISTORYHUD_RECOMPUTE, updateItemList)
 
 MiniExtraHud:AddCallback(ModCallbacks.MC_POST_UPDATE, onPostUpdate)
 MiniExtraHud:AddCallback(ModCallbacks.MC_POST_RENDER, renderHud)
@@ -1009,3 +1018,10 @@ MiniExtraHud:AddCallback(ModCallbacks.MC_PRE_GAME_EXIT, function(_, shouldSave)
         MiniExtraHud:RemoveData()
     end
 end)
+
+MiniExtraHud:AddCallback(ModCallbacks.MC_PRE_HISTORYHUD_RENDER, function(_)
+    if Options.ExtraHUDStyle == 2 then
+    return false
+    end
+end)
+
